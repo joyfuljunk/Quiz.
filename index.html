@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Platonic Solid Quiz</title>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  background:#050816;
+  font-family:Arial,sans-serif;
+  color:white;
+}
+
+#ui{
+  position:absolute;
+  top:20px;
+  left:20px;
+  width:320px;
+  background:rgba(0,0,0,0.72);
+  padding:18px;
+  border-radius:16px;
+}
+
+h2{
+  margin-top:0;
+}
+
+button{
+  width:100%;
+  margin-top:10px;
+  padding:12px;
+  border:none;
+  border-radius:10px;
+  background:#2563eb;
+  color:white;
+  font-size:16px;
+  cursor:pointer;
+}
+
+button:hover{
+  background:#3b82f6;
+}
+
+#next{
+  background:#16a34a;
+}
+
+#result{
+  margin-top:14px;
+  font-size:20px;
+  font-weight:bold;
+  text-align:center;
+}
+
+#score,
+#count{
+  margin-top:10px;
+  font-size:18px;
+}
+
+canvas{
+  display:block;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+
+  <h2>Platonic Solid Quiz</h2>
+
+  <div id="count">
+    Question 1 / 10
+  </div>
+
+  <div id="question">
+    What is the name of this solid?
+  </div>
+
+  <div id="choices"></div>
+
+  <div id="result"></div>
+
+  <div id="score">
+    Score: 0
+  </div>
+
+  <button id="next" onclick="nextQuestion()">
+    Next Question
+  </button>
+
+</div>
+
+<script>
+
+/* =========================
+   THREE.JS
+========================= */
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050816);
+
+const camera = new THREE.PerspectiveCamera(
+  70,
+  innerWidth/innerHeight,
+  0.1,
+  1000
+);
+
+camera.position.z = 4;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias:true
+});
+
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const light = new THREE.DirectionalLight(0xffffff,2);
+light.position.set(5,5,5);
+scene.add(light);
+
+scene.add(new THREE.AmbientLight(0xffffff,1.2));
+
+/* =========================
+   SHAPES
+========================= */
+
+const shapes = [
+
+{
+  name:"Tetrahedron",
+  geometry:new THREE.TetrahedronGeometry(1.3)
+},
+
+{
+  name:"Cube",
+  geometry:new THREE.BoxGeometry(2,2,2)
+},
+
+{
+  name:"Octahedron",
+  geometry:new THREE.OctahedronGeometry(1.5)
+},
+
+{
+  name:"Dodecahedron",
+  geometry:new THREE.DodecahedronGeometry(1.3)
+},
+
+{
+  name:"Icosahedron",
+  geometry:new THREE.IcosahedronGeometry(1.3)
+}
+
+];
+
+const material = new THREE.MeshStandardMaterial({
+  color:0x38bdf8,
+  metalness:0.2,
+  roughness:0.35
+});
+
+let mesh;
+
+/* =========================
+   QUIZ STATE
+========================= */
+
+let current;
+let score = 0;
+let questionNum = 0;
+const MAX_QUESTIONS = 10;
+
+function shuffle(arr){
+  return [...arr].sort(()=>Math.random()-0.5);
+}
+
+/* =========================
+   NEXT QUESTION
+========================= */
+
+function nextQuestion(){
+
+  if(questionNum >= MAX_QUESTIONS){
+
+    document.getElementById("question").innerHTML =
+      "Quiz Finished!";
+
+    document.getElementById("choices").innerHTML = "";
+
+    document.getElementById("result").innerHTML =
+      "Final Score: " + score + " / 10";
+
+    document.getElementById("next").style.display = "none";
+
+    return;
+  }
+
+  questionNum++;
+
+  document.getElementById("count").innerHTML =
+    `Question ${questionNum} / 10`;
+
+  document.getElementById("result").innerHTML = "";
+
+  if(mesh) scene.remove(mesh);
+
+  current = shapes[
+    Math.floor(Math.random()*shapes.length)
+  ];
+
+  mesh = new THREE.Mesh(
+    current.geometry,
+    material
+  );
+
+  scene.add(mesh);
+
+  const choices = shuffle(
+    shapes.map(s=>s.name)
+  ).slice(0,4);
+
+  if(!choices.includes(current.name)){
+    choices[Math.floor(Math.random()*4)] =
+      current.name;
+  }
+
+  const box = document.getElementById("choices");
+  box.innerHTML = "";
+
+  choices.forEach(name=>{
+
+    const btn = document.createElement("button");
+
+    btn.innerText = name;
+
+    btn.onclick = ()=>checkAnswer(name);
+
+    box.appendChild(btn);
+
+  });
+
+}
+
+/* =========================
+   CHECK ANSWER
+========================= */
+
+function checkAnswer(answer){
+
+  const result =
+    document.getElementById("result");
+
+  const buttons =
+    document.querySelectorAll("#choices button");
+
+  buttons.forEach(b=>b.disabled=true);
+
+  if(answer === current.name){
+
+    result.innerHTML = "⭕ Correct!";
+    result.style.color = "#22c55e";
+
+    score++;
+
+  }else{
+
+    result.innerHTML =
+      `❌ Wrong! Correct answer: ${current.name}`;
+
+    result.style.color = "#ef4444";
+  }
+
+  document.getElementById("score").innerHTML =
+    `Score: ${score}`;
+}
+
+/* =========================
+   ROTATION
+========================= */
+
+let dragging=false;
+let prevX=0;
+let prevY=0;
+
+renderer.domElement.onmousedown = e=>{
+
+  dragging=true;
+
+  prevX=e.clientX;
+  prevY=e.clientY;
+};
+
+window.onmouseup = ()=>{
+
+  dragging=false;
+};
+
+window.onmousemove = e=>{
+
+  if(!dragging || !mesh) return;
+
+  const dx = e.clientX - prevX;
+  const dy = e.clientY - prevY;
+
+  mesh.rotation.y += dx * 0.01;
+  mesh.rotation.x += dy * 0.01;
+
+  prevX=e.clientX;
+  prevY=e.clientY;
+};
+
+/* =========================
+   ANIMATE
+========================= */
+
+function animate(){
+
+  requestAnimationFrame(animate);
+
+  if(mesh && !dragging){
+    mesh.rotation.y += 0.005;
+  }
+
+  renderer.render(scene,camera);
+}
+
+animate();
+
+/* ========================= */
+
+nextQuestion();
+
+window.addEventListener("resize",()=>{
+
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(innerWidth,innerHeight);
+
+});
+
+</script>
+
+</body>
+</html>
+
+
